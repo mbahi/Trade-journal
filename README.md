@@ -16,6 +16,29 @@ real trades instead of just backtests.
 See `SETUP.md` to get a local copy running (needs a free Supabase
 project, no API keys or payment required for v1).
 
+## Why this should be more rigorous than the alternatives
+
+A couple of existing products already auto-tag trades by setup type —
+one uses an LLM to guess from a chart image, another applies simple
+user-defined rules. Ours is meant to be different on three specific,
+checkable points, not just a claim:
+
+1. **Deterministic, not a guess.** Every tag comes from the exact same
+   rule-based detection logic already built and tested in Dochian_Trend
+   (3-candle CRT/Engulfing, Order Block, Morning/Evening Star,
+   Sweep+CHoCH, FVG) — re-run against real fetched OHLC data, not an AI's
+   visual impression of a chart.
+2. **No-lookahead, enforced at the data layer.** A trade can only be
+   tagged using candles that had actually *closed* before its entry time
+   — not just candles whose open time was earlier, which would let a
+   still-forming bar's eventual high/low/close leak in. This exact class
+   of bug was caught and fixed here (see `lib/patterns/classifyTrade.js`)
+   before any real trade was logged against it — there's a regression
+   test for it, not just a one-time fix.
+3. **Transparent, not a black box.** Every matched tag's detail includes
+   the exact candle epoch(s) it matched on, so the claim can be checked
+   against the raw data independently rather than trusted on faith.
+
 ## Stack
 
 - **Next.js** (App Router) — pages, auth flow, API routes.
