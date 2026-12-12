@@ -9,6 +9,35 @@ const buttonStyle = { padding: '10px 12px', borderRadius: 6, border: 'none', bac
 const smallButtonStyle = { ...buttonStyle, padding: '6px 10px', fontSize: 12, background: '#2a2e37' };
 const labelStyle = { fontSize: 12, color: '#9aa1ac', marginBottom: 4, display: 'block' };
 
+// Deriv's own symbol codes, grouped the same way Dochian_Trend's picker
+// groups them — a fixed, curated list rather than a live lookup, since
+// these codes rarely change and a dropdown only needs to rule out typos.
+const SYMBOL_GROUPS = [
+  { label: 'Forex / Metals', options: [
+    ['frxEURUSD', 'EUR/USD'], ['frxGBPUSD', 'GBP/USD'], ['frxUSDJPY', 'USD/JPY'],
+    ['frxAUDUSD', 'AUD/USD'], ['frxUSDCAD', 'USD/CAD'], ['frxUSDCHF', 'USD/CHF'],
+    ['frxNZDUSD', 'NZD/USD'], ['frxEURGBP', 'EUR/GBP'], ['frxEURJPY', 'EUR/JPY'],
+    ['frxGBPJPY', 'GBP/JPY'], ['frxXAUUSD', 'XAU/USD (Gold)'], ['frxXAGUSD', 'XAG/USD (Silver)'],
+  ] },
+  { label: 'Volatility Indices', options: [
+    ['R_10', 'Volatility 10'], ['R_25', 'Volatility 25'], ['R_50', 'Volatility 50'],
+    ['R_75', 'Volatility 75'], ['R_100', 'Volatility 100'],
+  ] },
+  { label: 'Volatility (1s)', options: [
+    ['1HZ10V', 'Volatility 10 (1s)'], ['1HZ25V', 'Volatility 25 (1s)'],
+    ['1HZ50V', 'Volatility 50 (1s)'], ['1HZ75V', 'Volatility 75 (1s)'], ['1HZ100V', 'Volatility 100 (1s)'],
+  ] },
+  { label: 'Boom / Crash', options: [
+    ['BOOM900', 'Boom 900'], ['CRASH600', 'Crash 600'], ['BOOM300N', 'Boom 300'],
+    ['BOOM500', 'Boom 500'], ['BOOM1000', 'Boom 1000'], ['CRASH300N', 'Crash 300'],
+    ['CRASH500', 'Crash 500'], ['CRASH1000', 'Crash 1000'],
+  ] },
+  { label: 'Step', options: [['stpRNG', 'Step Index']] },
+  { label: 'Jump', options: [
+    ['JD10', 'Jump 10'], ['JD25', 'Jump 25'], ['JD50', 'Jump 50'], ['JD75', 'Jump 75'], ['JD100', 'Jump 100'],
+  ] },
+];
+
 // Formats "now" the way a <input type="datetime-local"> expects — local
 // time, no timezone suffix — so the default is what the user actually sees
 // on their clock, not a UTC time that looks wrong at a glance.
@@ -42,8 +71,8 @@ export default function NewTradePage() {
       });
       lastAutoFilled.current = price;
       setPriceStatus(null);
-    } catch (_err) {
-      setPriceStatus(`Couldn't auto-fetch a live price for ${symbol} — enter it manually.`);
+    } catch (err) {
+      setPriceStatus(`Couldn't auto-fetch a live price for ${symbol} (${err.message}) — enter it manually.`);
     }
   }
 
@@ -83,8 +112,19 @@ export default function NewTradePage() {
       <h1 style={{ fontSize: 20, marginBottom: 24 }}>Log a trade</h1>
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div>
-          <label style={labelStyle}>Symbol (Deriv code, e.g. frxEURUSD, frxXAUUSD)</label>
-          <input value={form.symbol} onChange={set('symbol')} onBlur={() => autoFillPrice(form.symbol)} required style={{ ...inputStyle, width: '100%' }} />
+          <label style={labelStyle}>Symbol</label>
+          <select
+            value={form.symbol}
+            onChange={(e) => { const symbol = e.target.value; setForm((f) => ({ ...f, symbol })); autoFillPrice(symbol); }}
+            required
+            style={{ ...inputStyle, width: '100%' }}
+          >
+            {SYMBOL_GROUPS.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+              </optgroup>
+            ))}
+          </select>
         </div>
         <div>
           <label style={labelStyle}>Direction</label>
