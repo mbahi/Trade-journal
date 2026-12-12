@@ -30,7 +30,11 @@ export default function SettingsPage() {
         body: JSON.stringify({ token }),
       });
       const data = await res.json();
-      if (!res.ok) { setConnectStatus(`Error: ${data.error}`); return; }
+      if (!res.ok) {
+        const probeText = data.probe ? ` | Probe: ${JSON.stringify(data.probe)}` : '';
+        setConnectStatus(`Error: ${data.error}${probeText}`);
+        return;
+      }
       setConnectStatus(`Connected ${data.loginid} (${data.currency}${data.is_virtual ? ', demo' : ', real'}).`);
       setToken('');
       await reloadAccounts();

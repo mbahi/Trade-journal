@@ -9,7 +9,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '../../../../lib/supabaseServer.js';
 import { encryptToken } from '../../../../lib/crypto/tokenCipher.js';
-import { fetchAuthorizedAccount } from '../../../../lib/deriv/derivApi.js';
+import { fetchAuthorizedAccount, probeDerivHosts } from '../../../../lib/deriv/derivApi.js';
 
 export async function POST(request) {
   const supabase = await createClient();
@@ -23,7 +23,12 @@ export async function POST(request) {
   try {
     account = await fetchAuthorizedAccount(token.trim());
   } catch (e) {
-    return NextResponse.json({ error: `Deriv rejected this token: ${e.message}` }, { status: 400 });
+    // The WebSocket 'error' event carries no diagnostic detail by spec,
+    // so on failure, also probe both candidate hosts over plain HTTPS
+    // (which does expose real network errors) to see which, if any, this
+    // server can actually reach at all.
+    const probe = await probeDerivHosts().catch((probeErr) => ({ probeFailed: probeErr.message }));
+    return NextResponse.json({ error: `Deriv rejected this token: ${e.message}`, probe }, { status: 400 });
   }
 
   const { error } = await supabase.from('deriv_accounts').upsert({
