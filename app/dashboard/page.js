@@ -36,7 +36,10 @@ export default async function DashboardPage() {
     <div style={{ maxWidth: 720, margin: '40px auto', padding: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
         <h1 style={{ fontSize: 20 }}>Dashboard</h1>
-        <Link href="/trades/new" style={{ color: '#4f7cff' }}>+ Log a trade</Link>
+        <div style={{ display: 'flex', gap: 16 }}>
+          <Link href="/settings" style={{ color: '#4f7cff' }}>Settings</Link>
+          <Link href="/trades/new" style={{ color: '#4f7cff' }}>+ Log a trade</Link>
+        </div>
       </div>
 
       {error && <p style={{ color: '#e37373' }}>Error loading trades: {error.message}</p>}
