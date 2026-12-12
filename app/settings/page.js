@@ -10,14 +10,34 @@ const smallButtonStyle = { ...buttonStyle, padding: '6px 10px', fontSize: 12, ba
 export default function SettingsPage() {
   const [accounts, setAccounts] = useState(null);
   const [syncStatus, setSyncStatus] = useState({});
+  const [token, setToken] = useState('');
+  const [connectStatus, setConnectStatus] = useState(null);
 
-  useEffect(() => {
-    (async () => {
-      const supabase = createClient();
-      const { data } = await supabase.from('deriv_accounts').select('*').order('created_at', { ascending: false });
-      setAccounts(data || []);
-    })();
-  }, []);
+  async function reloadAccounts() {
+    const supabase = createClient();
+    const { data } = await supabase.from('deriv_accounts').select('*').order('created_at', { ascending: false });
+    setAccounts(data || []);
+  }
+
+  useEffect(() => { reloadAccounts(); }, []);
+
+  async function connectWithToken(e) {
+    e.preventDefault();
+    setConnectStatus('Validating token…');
+    try {
+      const res = await fetch('/api/deriv/connect-token', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setConnectStatus(`Error: ${data.error}`); return; }
+      setConnectStatus(`Connected ${data.loginid} (${data.currency}${data.is_virtual ? ', demo' : ', real'}).`);
+      setToken('');
+      await reloadAccounts();
+    } catch (e) {
+      setConnectStatus(`Error: ${e.message}`);
+    }
+  }
 
   async function sync(accountId) {
     setSyncStatus((s) => ({ ...s, [accountId]: 'Syncing…' }));
@@ -62,14 +82,33 @@ export default function SettingsPage() {
         </div>
       ))}
 
-      {appId ? (
-        <a href={`https://oauth.deriv.com/oauth2/authorize?app_id=${appId}`} style={{ ...buttonStyle, display: 'inline-block', textDecoration: 'none', marginTop: 8 }}>
-          Connect {accounts?.length ? 'another' : 'a'} Deriv account
-        </a>
-      ) : (
-        <p style={{ fontSize: 13, color: '#9aa1ac' }}>
-          Deriv OAuth isn't configured yet — set NEXT_PUBLIC_DERIV_OAUTH_APP_ID.
-        </p>
+      <form onSubmit={connectWithToken} style={{ marginTop: 16, border: '1px solid #333', borderRadius: 8, padding: 16 }}>
+        <div style={{ fontSize: 14, marginBottom: 8 }}>Connect {accounts?.length ? 'another' : 'a'} Deriv account with an API token</div>
+        <ol style={{ fontSize: 12, color: '#9aa1ac', paddingLeft: 18, marginBottom: 12 }}>
+          <li>On Deriv, go to Settings → API token</li>
+          <li>Create a new token with only the <b>Read</b> scope checked</li>
+          <li>Copy it and paste it below</li>
+        </ol>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input
+            type="password"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder="Paste your Deriv API token"
+            style={{ flex: 1, padding: '10px 12px', borderRadius: 6, border: '1px solid #333', background: '#1a1d23', color: '#e6e8eb' }}
+          />
+          <button type="submit" style={buttonStyle}>Connect</button>
+        </div>
+        {connectStatus && <div style={{ fontSize: 12, color: '#9aa1ac', marginTop: 8 }}>{connectStatus}</div>}
+      </form>
+
+      {appId && (
+        <details style={{ marginTop: 16 }}>
+          <summary style={{ fontSize: 12, color: '#6b7280', cursor: 'pointer' }}>Or connect via Deriv login (OAuth)</summary>
+          <a href={`https://oauth.deriv.com/oauth2/authorize?app_id=${appId}`} style={{ ...buttonStyle, display: 'inline-block', textDecoration: 'none', marginTop: 8 }}>
+            Connect via Deriv login
+          </a>
+        </details>
       )}
     </div>
   );
