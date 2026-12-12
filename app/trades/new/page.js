@@ -53,15 +53,23 @@ export default function NewTradePage() {
   });
   const [status, setStatus] = useState(null);
   const [result, setResult] = useState(null);
+  // { field, message } — which field the status line belongs to, so the
+  // right field shows its own fetch progress/error rather than a shared one.
   const [priceStatus, setPriceStatus] = useState(null);
   const router = useRouter();
-  // Tracks the last price we auto-filled, so a later auto-fetch (on symbol
-  // change) only overwrites the field if the user hasn't typed their own
-  // value over it in the meantime.
+  // Tracks the last price we auto-filled into entryPrice, so a later
+  // auto-fetch (on symbol change) only overwrites it if the user hasn't
+  // typed their own value over it in the meantime. Exit price / stop loss
+  // are only ever filled by an explicit button click, so they don't need
+  // this protection — a click always means "overwrite".
   const lastAutoFilled = useRef(null);
 
+  function statusFor(field) {
+    return priceStatus && priceStatus.field === field ? priceStatus.message : null;
+  }
+
   async function autoFillPrice(symbol) {
-    setPriceStatus('Fetching current price…');
+    setPriceStatus({ field: 'entryPrice', message: 'Fetching current price…' });
     const prevAutoFilled = lastAutoFilled.current;
     try {
       const price = await fetchCurrentPrice(symbol);
@@ -72,7 +80,20 @@ export default function NewTradePage() {
       lastAutoFilled.current = price;
       setPriceStatus(null);
     } catch (err) {
-      setPriceStatus(`Couldn't auto-fetch a live price for ${symbol} (${err.message}) — enter it manually.`);
+      setPriceStatus({ field: 'entryPrice', message: `Couldn't auto-fetch a live price for ${symbol} (${err.message}) — enter it manually.` });
+    }
+  }
+
+  // Used by Stop loss / Exit price's "Use live price" buttons — a direct
+  // click always means overwrite, so no clobber-protection is needed here.
+  async function fetchPriceInto(field) {
+    setPriceStatus({ field, message: 'Fetching current price…' });
+    try {
+      const price = await fetchCurrentPrice(form.symbol);
+      setForm((f) => ({ ...f, [field]: String(price) }));
+      setPriceStatus(null);
+    } catch (err) {
+      setPriceStatus({ field, message: `Couldn't auto-fetch a live price for ${form.symbol} (${err.message}) — enter it manually.` });
     }
   }
 
@@ -139,7 +160,7 @@ export default function NewTradePage() {
             <input type="number" step="any" value={form.entryPrice} onChange={set('entryPrice')} required style={{ ...inputStyle, flex: 1 }} />
             <button type="button" onClick={() => autoFillPrice(form.symbol)} style={smallButtonStyle}>Use live price</button>
           </div>
-          {priceStatus && <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{priceStatus}</div>}
+          {statusFor('entryPrice') && <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{statusFor('entryPrice')}</div>}
         </div>
         <div>
           <label style={labelStyle}>Entry time</label>
@@ -147,15 +168,28 @@ export default function NewTradePage() {
         </div>
         <div>
           <label style={labelStyle}>Stop loss</label>
-          <input type="number" step="any" value={form.slPrice} onChange={set('slPrice')} required style={{ ...inputStyle, width: '100%' }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input type="number" step="any" value={form.slPrice} onChange={set('slPrice')} required style={{ ...inputStyle, flex: 1 }} />
+            <button type="button" onClick={() => fetchPriceInto('slPrice')} style={smallButtonStyle}>Use live price</button>
+          </div>
+          <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>
+            {statusFor('slPrice') || 'Fills the current price as a starting point — move it to your actual stop level.'}
+          </div>
         </div>
         <div>
           <label style={labelStyle}>Exit price (leave blank if still open)</label>
-          <input type="number" step="any" value={form.exitPrice} onChange={set('exitPrice')} style={{ ...inputStyle, width: '100%' }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input type="number" step="any" value={form.exitPrice} onChange={set('exitPrice')} style={{ ...inputStyle, flex: 1 }} />
+            <button type="button" onClick={() => fetchPriceInto('exitPrice')} style={smallButtonStyle}>Use live price</button>
+          </div>
+          {statusFor('exitPrice') && <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{statusFor('exitPrice')}</div>}
         </div>
         <div>
           <label style={labelStyle}>Exit time</label>
-          <input type="datetime-local" value={form.exitTime} onChange={set('exitTime')} style={{ ...inputStyle, width: '100%' }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input type="datetime-local" value={form.exitTime} onChange={set('exitTime')} style={{ ...inputStyle, flex: 1 }} />
+            <button type="button" onClick={() => setForm((f) => ({ ...f, exitTime: nowForInput() }))} style={smallButtonStyle}>Set to now</button>
+          </div>
         </div>
         <div>
           <label style={labelStyle}>Notes</label>
